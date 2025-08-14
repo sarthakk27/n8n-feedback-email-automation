@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Feedback System</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .container {
+            background: white;
+            padding: 2rem;
+            border-radius: 15px;
+            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.1);
+            width: 100%;
+            max-width: 450px;
+            animation: slideUp 0.6s ease-out;
+        }
+
+        @keyframes slideUp {
+            from {
+                opacity: 0;
+                transform: translateY(30px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .page {
+            display: none;
+        }
+
+        .page.active {
+            display: block;
+        }
+
+        h1 {
+            text-align: center;
+            color: #333;
+            margin-bottom: 1.5rem;
+            font-size: 1.8rem;
+        }
+
+        .form-group {
+            margin-bottom: 1.5rem;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 0.5rem;
+            color: #555;
+            font-weight: 500;
+        }
+
+        input, textarea, select {
+            width: 100%;
+            padding: 0.8rem;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 1rem;
+            transition: border-color 0.3s ease;
+        }
+
+        input:focus, textarea:focus, select:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        textarea {
+            resize: vertical;
+            min-height: 120px;
+        }
+
+        .btn {
+            width: 100%;
+            padding: 0.8rem;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: transform 0.2s ease;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+        }
+
+        .btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .success-message {
+            background: #d4edda;
+            color: #155724;
+            padding: 1rem;
+            border-radius: 8px;
+            margin-bottom: 1rem;
+            text-align: center;
+        }
+
+        .error-message {
+            background: #f8d7da;
+            color: #721c24;
+            padding: 1rem;
+            border-radius: 8px;
+            margin-bottom: 1rem;
+            text-align: center;
+        }
+
+        .loading {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid #ffffff;
+            border-radius: 50%;
+            border-top-color: transparent;
+            animation: spin 1s ease-in-out infinite;
+            margin-right: 10px;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Sign In Page -->
+        <div id="signin-page" class="page active">
+            <h1>Welcome! Sign In</h1>
+            <form id="signin-form">
+                <div class="form-group">
+                    <label for="name">Full Name</label>
+                    <input type="text" id="name" name="name" required>
+                </div>
+                <div class="form-group">
+                    <label for="email">Email Address</label>
+                    <input type="email" id="email" name="email" required>
+                </div>
+                <button type="submit" class="btn">Continue to Feedback</button>
+            </form>
+        </div>
+
+        <!-- Feedback Page -->
+        <div id="feedback-page" class="page">
+            <h1>Share Your Feedback</h1>
+            <div id="feedback-messages"></div>
+            <form id="feedback-form">
+
+                <div class="form-group">
+                    <label for="feedback">Your Feedback</label>
+                    <textarea id="feedback" name="feedback" placeholder="Please share your detailed feedback here..." required></textarea>
+                </div>
+                <button type="submit" class="btn" id="submit-btn">
+                    Submit Feedback
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        // Store user data
+        let userData = {};
+
+        // Sign in form handler
+        document.getElementById('signin-form').addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            // Get form data
+            userData.name = document.getElementById('name').value;
+            userData.email = document.getElementById('email').value;
+            
+            // Switch to feedback page
+            document.getElementById('signin-page').classList.remove('active');
+            document.getElementById('feedback-page').classList.add('active');
+        });
+
+        // Feedback form handler
+        document.getElementById('feedback-form').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            
+            const submitBtn = document.getElementById('submit-btn');
+            const messagesDiv = document.getElementById('feedback-messages');
+            
+            // Show loading state
+            submitBtn.innerHTML = '<span class="loading"></span>Submitting...';
+            submitBtn.disabled = true;
+            messagesDiv.innerHTML = '';
+            
+            // Collect all data
+            const formData = {
+                // User data from sign-in
+                name: userData.name,
+                email: userData.email,
+                // Feedback data
+                feedback: document.getElementById('feedback').value,
+                // Additional metadata
+                timestamp: new Date().toISOString(),
+                userAgent: navigator.userAgent,
+                url: window.location.href
+            };
+            
+            try {
+                // Send to n8n webhook
+                const response = await fetch('http://localhost:5678/webhook-test/6a049c34-be1e-4a76-8165-3ffb1caeadfd', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify(formData),
+                    mode: 'cors' // Add CORS mode
+                });
+                
+                if (response.ok) {
+                    messagesDiv.innerHTML = `
+                        <div class="success-message">
+                            <strong>Thank you, ${userData.name}!</strong><br>
+                            Your feedback has been submitted successfully. You will receive an automated response via email shortly.
+                        </div>
+                    `;
+                    
+                    // Reset form
+                    document.getElementById('feedback-form').reset();
+                } else {
+                    const errorText = await response.text();
+                    console.error('Response error:', errorText);
+                    throw new Error(`Failed to submit feedback: ${response.status} ${response.statusText}`);
+                }
+                
+            } catch (error) {
+                console.error('Error submitting feedback:', error);
+                
+                // Show more detailed error information
+                let errorMessage = 'There was an error submitting your feedback.';
+                if (error.name === 'TypeError' && error.message.includes('fetch')) {
+                    errorMessage = 'Unable to connect to the server. Please check if n8n is running on localhost:5678.';
+                } else if (error.message.includes('CORS')) {
+                    errorMessage = 'Connection blocked by browser security. Please check CORS settings in n8n.';
+                }
+                
+                messagesDiv.innerHTML = `
+                    <div class="error-message">
+                        <strong>Oops!</strong><br>
+                        ${errorMessage}<br>
+                        <small>Error details: ${error.message}</small>
+                    </div>
+                `;
+            } finally {
+                // Reset button
+                submitBtn.innerHTML = 'Submit Feedback';
+                submitBtn.disabled = false;
+            }
+        });
+    </script>
+</body>
+</html>
